@@ -1,0 +1,70 @@
+
+name: PetClinic CI
+
+on:
+  push:
+    branches:
+      - devops/lab
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  PROJECT_ID: devops-517418
+  GAR_LOCATION: me-central1
+  REPOSITORY: petclinic
+  IMAGE_NAME: spring-petclinic
+  IMAGE_URI: me-central1-docker.pkg.dev/devops-517418/petclinic/spring-petclinic:${{ github.sha }}
+
+jobs:
+  build:
+    name: Build and Publish
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Build and test application
+        run: ./mvnw -B -ntp clean verify
+
+      - name: Build Docker image
+        run: |
+          ./mvnw -B -ntp -DskipTests \
+            "-Dspring-boot.build-image.imageName=$IMAGE_URI" \
+            spring-boot:build-image
+
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/511276518506/locations/global/workloadIdentityPools/github-actions/providers/github
+          service_account: gha-publisher@devops-517418.iam.gserviceaccount.com
+          token_format: access_token
+          create_credentials_file: false
+
+      - name: Login to Artifact Registry
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          printf '%s' "$ACCESS_TOKEN" | docker login \
+            --username oauth2accesstoken \
+            --password-stdin \
+            https://me-central1-docker.pkg.dev
+
+      - name: Push Docker image
+        run: docker push "$IMAGE_URI"
+
+      - name: Show published image
+        run: |
+          echo "Image published successfully:"
+          echo "$IMAGE_URI" >> "$GITHUB_STEP_SUMMARY"
