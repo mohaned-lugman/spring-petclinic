@@ -1,0 +1,25 @@
+replicaCount: 2
+
+image:
+  repository: me-central1-docker.pkg.dev/devops-517418/petclinic/spring-petclinic
+  tag: "REPLACE_WITH_IMAGE_SHA"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8080
+
+database:
+  profile: postgres
+  host: petclinic-db-rw.staging.svc.cluster.local
+  port: 5432
+  name: petclinic
+  existingSecret: petclinic-db-app
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi

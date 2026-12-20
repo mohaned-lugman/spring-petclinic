@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: petclinic
+  labels:
+    app.kubernetes.io/name: petclinic
+
+spec:
+  type: {{ .Values.service.type }}
+
+  selector:
+    app.kubernetes.io/name: petclinic
+
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
